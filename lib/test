@@ -1,0 +1,147 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+class AddWorkerToProjectScreen extends StatefulWidget {
+  const AddWorkerToProjectScreen({super.key});
+
+  @override
+  State<AddWorkerToProjectScreen> createState() => _AddWorkerToProjectScreenState();
+}
+
+class _AddWorkerToProjectScreenState extends State<AddWorkerToProjectScreen> {
+  final String companyId = '1';
+  final String projectId = '2';
+
+  List<dynamic> professions = [];
+  List<dynamic> availableWorkers = [];
+  List<dynamic> selectedWorkers = [];
+
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadInitialData();
+  }
+
+  Future<void> loadInitialData() async {
+    try {
+      // Step 1: Get professions for this company/project
+      final profRes = await http.get(Uri.parse('   192.168.0.102:3000/get-company-professions?companyId=$companyId&projectId=$projectId'));
+      professions = json.decode(profRes.body);
+
+      final professionIds = professions.map((e) => e['_id']).toList();
+
+      // Step 2: Get all company workers with these professions
+      final allRes = await http.post(
+        Uri.parse('   192.168.0.102:3000/get-filter-users'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'companyId': companyId,
+          'professionsIds': professionIds,
+          'roles': ['Worker'],
+        }),
+      );
+      final allWorkers = json.decode(allRes.body);
+
+      // Step 3: Get already assigned workers in the project
+      final assignedRes = await http.post(
+        Uri.parse('   192.168.0.102:3000/get-filter-users'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'companyId': companyId,
+          'projectId': projectId,
+          'professionsIds': professionIds,
+          'roles': ['Worker'],
+        }),
+      );
+      final assignedWorkers = json.decode(assignedRes.body);
+
+      // Step 4: Filter out already assigned
+      final assignedIds = assignedWorkers.map((w) => w['_id']).toSet();
+      availableWorkers = allWorkers.where((w) => !assignedIds.contains(w['_id'])).toList();
+    } catch (e) {
+      debugPrint('Error: $e');
+    } finally {
+      setState(() => isLoading = false);
+    }
+  }
+
+  Future<void> submitSelectedWorkers() async {
+    if (selectedWorkers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No worker selected')));
+      return;
+    }
+
+    final userIds = selectedWorkers.map((w) => w['_id']).toList();
+
+    final res = await http.post(
+      Uri.parse('   192.168.0.102:3000/updateUser'),
+      headers: {'Content-Type': 'application/json'},
+      body: json.encode({
+        'userIds': userIds,
+        'projectId': projectId,
+      }),
+    );
+
+    if (res.statusCode == 200) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Workers added successfully')));
+      Navigator.pop(context);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: ${res.body}')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add Workers to Project')),
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: DropdownButtonFormField(
+                    items: availableWorkers
+                        .map((w) => DropdownMenuItem(
+                              value: w,
+                              child: Text(w['name'] ?? 'No name'),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null && !selectedWorkers.contains(value)) {
+                        setState(() => selectedWorkers.add(value));
+                      }
+                    },
+                    decoration: const InputDecoration(labelText: 'Select worker'),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: selectedWorkers.length,
+                    itemBuilder: (context, index) {
+                      final w = selectedWorkers[index];
+                      return ListTile(
+                        title: Text(w['name'] ?? 'No name'),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.remove_circle, color: Colors.red),
+                          onPressed: () => setState(() => selectedWorkers.removeAt(index)),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ElevatedButton(
+                    onPressed: submitSelectedWorkers,
+                    child: const Text('Submit'),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}

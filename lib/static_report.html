@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Static Control Report</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 40px;
+    }
+    .header {
+      background-color: #001f54;
+      color: white;
+      padding: 20px;
+      font-size: 26px;
+      font-weight: bold;
+    }
+    .sub-header {
+      color: gray;
+      font-size: 14px;
+      margin: 5px 0;
+    }
+    .highlight-red {
+      color: red;
+    }
+    .section-title {
+      background-color: #001f54;
+      color: white;
+      font-size: 22px;
+      padding: 10px;
+      margin-top: 30px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      font-size: 14px;
+    }
+    th {
+      background-color: #001f54;
+      color: white;
+      text-align: left;
+    }
+    .doc-info th, .doc-info td {
+      background-color: #eee;
+      font-weight: bold;
+    }
+    .doc-info td {
+      font-weight: normal;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">STATIC CONTROL REPORT</div>
+  <div class="sub-header">
+    For load-bearing structures, cf. DS1140 applicable to: <span class="highlight-red">Special text (from project setup/static setup.)</span>
+  </div>
+
+  <div class="section-title">Construction project:</div>
+  <table>
+    <tr>
+      <th>Project name/ID</th>
+      <th>Published by: company</th>
+    </tr>
+    <tr>
+      <td>Project ID/ Sags nr.</td>
+      <td>Company Name</td>
+    </tr>
+    <tr>
+      <td>Project Name</td>
+      <td>Company Address</td>
+    </tr>
+    <tr>
+      <td>Project Address</td>
+      <td>Company Post no/City.</td>
+    </tr>
+    <tr>
+      <td>Project Post No/City</td>
+      <td>Company CVR no.</td>
+    </tr>
+    <tr>
+      <td>Project Contact person</td>
+      <td>Company email.</td>
+    </tr>
+    <tr>
+      <td>Project Start-up<br><small>[Vælg dato]</small></td>
+      <td>Company Contact</td>
+    </tr>
+  </table>
+
+  <table class="doc-info" style="margin-top: 30px">
+    <tr>
+      <th>DOKUMENTTYPE:</th>
+      <th>VERSION</th>
+      <th>CONSTRUCTION CLASS</th>
+    </tr>
+    <tr>
+      <td>STATIC CONTROL REPORT</td>
+      <td>1</td>
+      <td>KK3</td>
+    </tr>
+  </table>
+</body>
+</html>

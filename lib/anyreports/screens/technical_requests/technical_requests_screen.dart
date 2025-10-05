@@ -1,0 +1,1410 @@
+import 'dart:convert';
+import 'package:assurement/anyreports/screens/technical_requests/add_technical_request_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../services/api_service.dart';
+import '../../../config/api_config.dart';
+
+class TechnicalRequestsScreen extends StatefulWidget {
+  const TechnicalRequestsScreen({super.key});
+
+  @override
+  State<TechnicalRequestsScreen> createState() => _TechnicalRequestsScreenState();
+}
+
+class _TechnicalRequestsScreenState extends State<TechnicalRequestsScreen> {
+  List<Map<String, dynamic>> technicalRequests = [];
+  bool isLoading = true;
+  String? error;
+  String? projectId;
+  String? userId;
+  String? companyId;
+  String? currentProjectName;
+  String searchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      
+      // Load saved project and user data - use current_project_id as primary
+      projectId = prefs.getString('current_project_id') ?? prefs.getString('projectId');
+      companyId = prefs.getString('companyId');
+      userId = prefs.getString('userId');
+      currentProjectName = prefs.getString('current_project_name');
+      
+      
+      // Validate required data
+      if (projectId == null || projectId!.isEmpty) {
+        setState(() {
+          error = 'Project ID not found. Please select a project first.';
+          isLoading = false;
+        });
+        return;
+      }
+      
+      if (companyId == null || companyId!.isEmpty) {
+        setState(() {
+          error = 'Company ID not found. Please login again.';
+          isLoading = false;
+        });
+        return;
+      }
+      
+      // Proceed with loading data
+    _loadTechnicalRequests();
+      
+    } catch (e) {
+      setState(() {
+        error = 'Failed to load saved data: ${e.toString()}';
+        isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadTechnicalRequests() async {
+    try {
+      setState(() {
+        isLoading = true;
+        error = null;
+      });
+
+      // Validate required data before making API call
+      if (companyId == null || companyId!.isEmpty) {
+        setState(() {
+          error = 'Company ID not found. Please login again.';
+          isLoading = false;
+        });
+        return;
+      }
+
+      if (projectId == null || projectId!.isEmpty) {
+        setState(() {
+          error = 'Project ID not found. Please select a project first.';
+          isLoading = false;
+        });
+        return;
+      }
+
+      final data = await ApiService.getTechnicalRequests(companyId!, projectId!);
+      setState(() {
+        technicalRequests = data;
+        isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        error = e.toString();
+        isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _deleteTechnicalRequest(String id) async {
+    try {
+      await ApiService.deleteTechnicalRequest(id);
+      _loadTechnicalRequests();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle, color: Colors.white),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Technical request deleted successfully',
+                    style: GoogleFonts.lato(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error, color: Colors.white),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Failed to delete technical request: $e',
+                    style: GoogleFonts.lato(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
+    }
+  }
+
+  List<Map<String, dynamic>> get _filteredRequests {
+    return technicalRequests.where((request) {
+      final item = request['item']?.toString().toLowerCase() ?? '';
+      final profession = request['profession']?['GroupName']?.toString().toLowerCase() ?? '';
+      final query = searchQuery.toLowerCase();
+      return item.contains(query) || profession.contains(query);
+    }).toList();
+  }
+
+  Widget _buildRequestCard(Map<String, dynamic> request) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header with Item and Status
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF001F54).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF001F54).withOpacity(0.3),
+                      ),
+                    ),
+                  child: Text(
+                      request['item'] ?? 'No item specified',
+                      style: GoogleFonts.lato(
+                        fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                        color: const Color(0xFF001F54),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade100,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.orange.withOpacity(0.3),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.engineering,
+                        color: Colors.orange.shade700,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Technical',
+                        style: GoogleFonts.lato(
+                          color: Colors.orange.shade700,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            
+            // Main Information Cards
+            Row(
+              children: [
+                // Created Date Card
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.green.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.schedule,
+                              size: 16,
+                              color: Colors.green.shade700,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Created',
+                              style: GoogleFonts.lato(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.green.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _formatDate(request['created_at'] ?? '—'),
+                          style: GoogleFonts.lato(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.green.shade800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Profession Card
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.blue.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.work,
+                              size: 16,
+                              color: Colors.blue.shade700,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Profession',
+                              style: GoogleFonts.lato(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.blue.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          request['profession']?['GroupName'] ?? 'N/A',
+                          style: GoogleFonts.lato(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.blue.shade800,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            
+            const SizedBox(height: 20),
+            
+            // Action buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showDetailDialog(request),
+                    icon: const Icon(Icons.visibility, size: 18),
+                    label: Text(
+                      'View',
+                      style: GoogleFonts.lato(fontWeight: FontWeight.w600),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF001F54),
+                      side: const BorderSide(color: Color(0xFF001F54)),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _deleteTechnicalRequest(request['_id']),
+                    icon: const Icon(Icons.delete, size: 18),
+                    label: Text(
+                      'Delete',
+                      style: GoogleFonts.lato(fontWeight: FontWeight.w600),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+
+  String _formatDate(String dateString) {
+    if (dateString == '—' || dateString.isEmpty) return '—';
+    
+    try {
+      final date = DateTime.parse(dateString);
+      return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} at ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    } catch (e) {
+      return dateString;
+    }
+  }
+
+  void _showDetailDialog(Map<String, dynamic> request) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Container(
+            constraints: const BoxConstraints(maxHeight: 600),
+        child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Header
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF001F54),
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(20),
+                      topRight: Radius.circular(20),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.engineering,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Technical Request Details',
+                          style: GoogleFonts.lato(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(
+                          Icons.close,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                
+                // Content
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildDetailSection('Item', Text(request['item'] ?? 'No item specified')),
+                        
+                        const SizedBox(height: 20),
+                        
+                        _buildDetailSection('Created', Text(_formatDate(request['created_at'] ?? '—'))),
+                        
+                        const SizedBox(height: 20),
+                        
+                        // Project Manager Information
+                        if (request['projectManager'] != null)
+                          _buildProjectManagerInfo(request['projectManager']),
+                        
+                        const SizedBox(height: 20),
+                        
+                        // Recipients Information
+                        if (request['recipients'] != null)
+                          _buildRecipientsInfo(request['recipients']),
+                        
+                        const SizedBox(height: 20),
+                        
+                        // Drawing Information
+                        if (request['drawing'] != null)
+                          _buildDrawingInfo(request['drawing']),
+                        
+                        const SizedBox(height: 20),
+                        
+                        // Profession Information
+                        if (request['profession'] != null)
+                          _buildProfessionInfo(request['profession']),
+                        
+                        const SizedBox(height: 20),
+                        
+                        // Building Part Information
+                        if (request['buildingPart'] != null)
+                          _buildBuildingPartInfo(request['buildingPart']),
+                        
+                        const SizedBox(height: 20),
+                        
+                        // Pictures
+                        if (request['pictureObjects'] != null && (request['pictureObjects'] as List).isNotEmpty)
+                          _buildPicturesInfo(request['pictureObjects']),
+                        
+                        const SizedBox(height: 20),
+                        
+                        // Marked Pictures
+                        if (request['markPictureObjects'] != null && (request['markPictureObjects'] as List).isNotEmpty)
+                          _buildMarkedPicturesInfo(request['markPictureObjects']),
+                        
+                        const SizedBox(height: 20),
+                        
+                        
+                        // Annotated PDF Images
+                        if (request['annotatedPdfs'] != null && (request['annotatedPdfs'] as List).isNotEmpty)
+                          _buildAnnotatedPdfImagesInfo(request['annotatedPdfs']),
+                        
+                        const SizedBox(height: 20),
+                        
+                        // Selected Workers
+                        if (request['selectedWorkers'] != null && (request['selectedWorkers'] as List).isNotEmpty)
+                          _buildSelectedWorkersInfo(request['selectedWorkers']),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailSection(String title, Widget content) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+            title,
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          content,
+          ],
+        ),
+      );
+    }
+
+  Widget _buildProjectManagerInfo(Map<String, dynamic> projectManager) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Project Manager',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('Name: ${projectManager['name'] ?? 'N/A'}'),
+        ],
+        ),
+      );
+    }
+
+  Widget _buildRecipientsInfo(Map<String, dynamic> recipients) {
+    return Container(
+      width: double.infinity,
+        padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Recipients',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('Name: ${recipients['name'] ?? 'N/A'}'),
+          Text('Role: ${recipients['role'] ?? 'N/A'}'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDrawingInfo(Map<String, dynamic> drawing) {
+    return Container(
+      width: double.infinity,
+        padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+          Text(
+            'Drawing',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (drawing['mainDrawings'] != null && (drawing['mainDrawings'] as List).isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Main Drawings:', style: GoogleFonts.lato(fontWeight: FontWeight.w600)),
+            ...(drawing['mainDrawings'] as List).map((mainDrawing) => 
+              Padding(
+                padding: const EdgeInsets.only(left: 16, top: 4),
+                child: Text('• ${mainDrawing['original'] ?? 'N/A'}'),
+              )
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfessionInfo(Map<String, dynamic> profession) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+          Text(
+            'Profession',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+                      fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('Group Name: ${profession['GroupName'] ?? 'N/A'}'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBuildingPartInfo(Map<String, dynamic> buildingPart) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+          Text(
+            'Building Part',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('Name: ${buildingPart['name'] ?? 'N/A'}'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPicturesInfo(List<dynamic> pictures) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+          Text(
+            'Pictures',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...pictures.map((picture) => Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Picture',
+                    style: GoogleFonts.lato(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF001F54),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (picture['filename'] != null) ...[
+                    Container(
+                      width: double.infinity,
+                      height: 200,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          ApiConfig.getUploadUrl(picture['filename']),
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            return Center(
+                              child: CircularProgressIndicator(
+                                value: loadingProgress.expectedTotalBytes != null
+                                    ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                                    : null,
+                                color: const Color(0xFF001F54),
+                              ),
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: Colors.grey.shade200,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    size: 48,
+                                    color: Colors.grey.shade400,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Image not available',
+                                    style: GoogleFonts.lato(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (picture['description'] != null && picture['description'].toString().isNotEmpty)
+                    Text('Description: ${_parseMarkDescription(picture['description'])}'),
+                ],
+              ),
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMarkedPicturesInfo(List<dynamic> markedPictures) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Marked Pictures',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...markedPictures.map((picture) => Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Marked Picture',
+                    style: GoogleFonts.lato(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF001F54),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (picture['filename'] != null) ...[
+                    Container(
+                      width: double.infinity,
+                      height: 200,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          ApiConfig.getUploadUrl(picture['filename']),
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            return Center(
+                              child: CircularProgressIndicator(
+                                value: loadingProgress.expectedTotalBytes != null
+                                    ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                                    : null,
+                                color: const Color(0xFF001F54),
+                              ),
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: Colors.grey.shade200,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    size: 48,
+                                    color: Colors.grey.shade400,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Image not available',
+                                    style: GoogleFonts.lato(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (picture['description'] != null && picture['description'].toString().isNotEmpty)
+                    Text('Description: ${_parseMarkDescription(picture['description'])}'),
+                ],
+              ),
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+
+
+  Widget _buildAnnotatedPdfImagesInfo(List<dynamic> annotatedPdfs) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Annotated PDF Images',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...annotatedPdfs.map((image) => Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (image['filename'] != null) ...[
+                    Container(
+                      width: double.infinity,
+                      height: 200,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          ApiConfig.getUploadUrl(image['filename']),
+                          fit: BoxFit.cover,
+                          loadingBuilder: (context, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            return Center(
+                              child: CircularProgressIndicator(
+                                value: loadingProgress.expectedTotalBytes != null
+                                    ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
+                                    : null,
+                                color: const Color(0xFF001F54),
+                              ),
+                            );
+                          },
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: Colors.grey.shade200,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    size: 48,
+                                    color: Colors.grey.shade400,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Image not available',
+                                    style: GoogleFonts.lato(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ],
+              ),
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectedWorkersInfo(List<dynamic> selectedWorkers) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Selected Workers',
+            style: GoogleFonts.lato(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF001F54),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...selectedWorkers.map((worker) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Name: ${worker['name'] ?? 'N/A'}'),
+                  Text('Email: ${worker['username'] ?? 'N/A'}'),
+                  Text('Phone: ${worker['phone'] ?? 'N/A'}'),
+                  Text('Role: ${worker['userRole'] ?? 'N/A'}'),
+                  Text('Address: ${worker['address'] ?? 'N/A'}'),
+                  Text('City: ${worker['city'] ?? 'N/A'}'),
+                ],
+              ),
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: RefreshIndicator(
+        onRefresh: _loadTechnicalRequests,
+        color: const Color(0xFF001F54),
+        backgroundColor: Colors.white,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            children: [
+              // Current Project Information
+              if (currentProjectName != null && currentProjectName!.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF001F54),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.business,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Current Project',
+                              style: GoogleFonts.lato(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white.withOpacity(0.8),
+                              ),
+                            ),
+                            Text(
+                              currentProjectName!,
+                              style: GoogleFonts.lato(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              
+              // Search Section
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    // Search Bar
+                    TextField(
+                      decoration: InputDecoration(
+                        hintText: 'Search by item or profession...',
+                        hintStyle: GoogleFonts.lato(
+                          color: const Color(0xFF9CA3AF),
+                          fontWeight: FontWeight.w500,
+                        ),
+                        prefixIcon: const Icon(Icons.search, color: Color(0xFF6B7280)),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: Color(0xFF001F54), width: 2),
+                        ),
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.all(16),
+                      ),
+                      style: GoogleFonts.lato(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF374151),
+                      ),
+                      onChanged: (value) {
+                        setState(() {
+                          searchQuery = value;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              
+              // Requests List
+              isLoading
+                  ? SizedBox(
+                      height: MediaQuery.of(context).size.height * 0.6,
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.1),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: const CircularProgressIndicator(
+                                color: Color(0xFF001F54),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              'Loading technical requests...',
+                              style: GoogleFonts.lato(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF6B7280),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : error != null
+                      ? SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.6,
+                          child: Center(
+                            child: Container(
+                              margin: const EdgeInsets.all(16),
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.1),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEE2E2),
+                                      borderRadius: BorderRadius.circular(50),
+                                    ),
+                                    child: const Icon(
+                                      Icons.error,
+                                      size: 48,
+                                      color: Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'Error Loading Data',
+                                    style: GoogleFonts.lato(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    error!,
+                                    style: GoogleFonts.lato(
+                                      fontSize: 14,
+                                      color: const Color(0xFF6B7280),
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ElevatedButton(
+                                    onPressed: _loadTechnicalRequests,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF001F54),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Retry',
+                                      style: GoogleFonts.lato(fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      : _filteredRequests.isEmpty
+                          ? SizedBox(
+                              height: MediaQuery.of(context).size.height * 0.6,
+                              child: Center(
+                                child: Container(
+                                  margin: const EdgeInsets.all(16),
+                                  padding: const EdgeInsets.all(24),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.1),
+                                        blurRadius: 20,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEE2E2),
+                                          borderRadius: BorderRadius.circular(50),
+                                        ),
+                                        child: const Icon(
+                                          Icons.engineering,
+                                          size: 48,
+                                          color: Color(0xFFEF4444),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'No Technical Requests Found',
+                                        style: GoogleFonts.lato(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFFEF4444),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Try adding a new technical request or adjusting your search',
+                                        style: GoogleFonts.lato(
+                                          fontSize: 14,
+                                          color: const Color(0xFF6B7280),
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Column(
+                              children: [
+                                ..._filteredRequests.map((request) => _buildRequestCard(request)),
+                                const SizedBox(height: 100), // Space for FAB
+                              ],
+                            ),
+            ],
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+            onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => AddTechnicalRequestScreen(
+                companyId: companyId ?? "",
+                projectId: projectId ?? "",
+              ),
+            ),
+          );
+        },
+        backgroundColor: const Color(0xFF001F54),
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: Text(
+          'Add Request',
+          style: GoogleFonts.lato(fontWeight: FontWeight.w600),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    );
+  }
+
+  /// Parse mark description from JSON array format to clean text
+  String _parseMarkDescription(dynamic description) {
+    if (description == null) return 'No description';
+    
+    if (description is String) {
+      // Try to parse JSON string like "[\"nm b\"]"
+      try {
+        final parsed = json.decode(description);
+        if (parsed is List && parsed.isNotEmpty) {
+          return parsed.first.toString();
+        } else {
+          return description;
+        }
+      } catch (e) {
+        return description;
+      }
+    } else if (description is List && description.isNotEmpty) {
+      return description.first.toString();
+    } else {
+      return description.toString();
+    }
+  }
+} 

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Static Control Report</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 40px;
+      background: #ffffff;
+      color: #000000;
+    }
+
+    .title-bar {
+      background-color: #002d62;
+      color: white;
+      padding: 12px;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      color: #666666;
+      font-size: 14px;
+    }
+
+    .section-header {
+      background-color: #002d62;
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+      padding: 10px;
+      margin-top: 30px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0;
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      vertical-align: top;
+    }
+
+    th {
+      background-color: #eeeeee;
+    }
+
+    .bold {
+      font-weight: bold;
+    }
+
+    .signature-block {
+      margin-top: 40px;
+    }
+
+    .signature-title {
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .signature-line {
+      border-top: 1px solid #ccc;
+      margin-top: 10px;
+      margin-bottom: 30px;
+    }
+
+    .label-cell {
+      font-weight: bold;
+      background-color: #f9f9f9;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Title Bar -->
+  <div class="title-bar">STATIC CONTROL REPORT</div>
+  <div class="subtitle">For load-bearing structures, cf. DS1140 applicable to:</div>
+
+  <!-- Section -->
+  <div class="section-header">Construction project:</div>
+
+  <table>
+    <!-- Row 1 -->
+    <tr>
+      <td class="label-cell">Project ID/ Sags nr.</td>
+      <td class="label-cell">Company Name</td>
+    </tr>
+    <tr>
+      <td>123456</td>
+      <td>ABC Builders Ltd.</td>
+    </tr>
+
+    <!-- Row 2 -->
+    <tr>
+      <td class="label-cell">Project Name</td>
+      <td class="label-cell">Company Address</td>
+    </tr>
+    <tr>
+      <td>Grand River Bridge</td>
+      <td>123 Main St, Copenhagen</td>
+    </tr>
+
+    <!-- Row 3 -->
+    <tr>
+      <td class="label-cell">Project Address</td>
+      <td class="label-cell">Company Post no./City.</td>
+    </tr>
+    <tr>
+      <td>North Riverside, Sector A</td>
+      <td>4000 Roskilde</td>
+    </tr>
+
+    <!-- Row 4 -->
+    <tr>
+      <td class="label-cell">Project Post No/City</td>
+      <td class="label-cell">Company CVR no.</td>
+    </tr>
+    <tr>
+      <td>2400 København NV</td>
+      <td>CVR 1029384756</td>
+    </tr>
+
+    <!-- Row 5 -->
+    <tr>
+      <td class="label-cell">Project Contact person</td>
+      <td class="label-cell">Company email.</td>
+    </tr>
+    <tr>
+      <td>John Doe</td>
+      <td>info@abcbuilders.com</td>
+    </tr>
+
+    <!-- Row 6 -->
+    <tr>
+      <td class="label-cell">Project Start-up</td>
+      <td class="label-cell">[Vælg dato] Company Contact</td>
+    </tr>
+    <tr>
+      <td>01-08-2025</td>
+      <td>Jane Smith</td>
+    </tr>
+  </table>
+
+  <!-- Document Info -->
+  <table style="margin-top: 30px;">
+    <tr>
+      <th>DOKUMENTTYPE:</th>
+      <th>VERSION</th>
+      <th>CONSTRUCTION CLASS</th>
+    </tr>
+    <tr>
+      <td>STATIC CONTROL REPORT</td>
+      <td>1</td>
+      <td>KK3</td>
+    </tr>
+  </table>
+
+  <!-- Signature Blocks -->
+  <div class="signature-block">
+    <div class="signature-title">SIGNED</div>
+    <div><strong>PREPARED/APPROVED BY:</strong> COMPANY</div>
+    <div>[Vælg dato]</div>
+    <div class="signature-line"></div>
+  </div>
+
+  <div class="signature-block">
+    <div class="signature-title">SIGNED</div>
+    <div><strong>SELF-MONITORING (EK)</strong> COMPANY</div>
+    <div>[Vælg dato]</div>
+    <div class="signature-line"></div>
+  </div>
+
+  <div class="signature-block">
+    <div class="signature-title">SIGNED</div>
+    <div><strong>INDEPENDENT AUDITOR (UK)</strong> COMPANY</div>
+    <div>[Vælg dato]</div>
+    <div class="signature-line"></div>
+  </div>
+
+</body>
+</html>
